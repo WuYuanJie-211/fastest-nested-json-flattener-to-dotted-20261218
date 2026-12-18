@@ -34,14 +34,19 @@ echo '[{"id":1,"user":{"name":"Ada","age":30}},{"id":2,"user":{"name":"Bob, Jr."
 
 ## How it works
 
-One `JSON.parse`, then a recursive walk that carries a key stack and
-joins it with `.` only at leaves, rendering each cell on the spot
-(strings as-is, numbers and booleans via `String`, arrays via
-`JSON.stringify`, `null` as empty). Column names collect in a
-null-prototype object so keys like `__proto__` or `constructor` are
-safe, sort with the default string order, and map to column indexes.
-Rows render into a reused parts array joined by commas — or, when a
-row fills under a quarter of a wide table, by sorting its few present
-cells and emitting the empty runs as comma repeats. A quote-test
-regex decides RFC 4180 quoting, output accumulates in chunks, and
-the file is written once.
+The input text is scanned once instead of being parsed into an
+object graph. The spec bounds make that exact: numbers already stand
+in `JSON.stringify` form, so a number cell is its lexeme, and inside
+arrays every value is `JSON.stringify` form apart from whitespace
+between tokens, so an array cell is its own text with that whitespace
+dropped (an escape `JSON.stringify` would not produce falls back to
+`JSON.parse` + `JSON.stringify` for that array). Keys walk a trie
+keyed by decoded key segments — null-prototype dictionaries keep
+keys like `__proto__` or `constructor` safe — so each distinct dotted
+column name is built once, and a `"a.b"` key merges with a nested
+`a.b` through the name map. Cells are CSV-escaped as they are
+scanned; column names then sort with the default string order and
+rows emit by column index: dense rows fill a reused parts array
+joined by commas, sparse rows sort their few present cells and write
+the empty runs as comma repeats. Output accumulates in chunks and
+the file is written once, with mode 0644.
