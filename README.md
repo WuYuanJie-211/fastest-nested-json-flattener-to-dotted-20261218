@@ -34,19 +34,19 @@ echo '[{"id":1,"user":{"name":"Ada","age":30}},{"id":2,"user":{"name":"Bob, Jr."
 
 ## How it works
 
-The input text is scanned once instead of being parsed into an
-object graph. The spec bounds make that exact: numbers already stand
-in `JSON.stringify` form, so a number cell is its lexeme, and inside
-arrays every value is `JSON.stringify` form apart from whitespace
-between tokens, so an array cell is its own text with that whitespace
-dropped (an escape `JSON.stringify` would not produce falls back to
-`JSON.parse` + `JSON.stringify` for that array). Keys walk a trie
-keyed by decoded key segments — null-prototype dictionaries keep
-keys like `__proto__` or `constructor` safe — so each distinct dotted
-column name is built once, and a `"a.b"` key merges with a nested
-`a.b` through the name map. Cells are CSV-escaped as they are
-scanned; column names then sort with the default string order and
-rows emit by column index: dense rows fill a reused parts array
-joined by commas, sparse rows sort their few present cells and write
-the empty runs as comma repeats. Output accumulates in chunks and
-the file is written once, with mode 0644.
+The input is decoded with `JSON.parse` — the runtime's C++ parser
+decodes escapes and numbers faster than a JavaScript text scanner —
+then walked once. Keys descend a trie keyed by decoded key segments
+— null-prototype dictionaries keep keys like `__proto__` or
+`constructor` safe — whose nodes cache their full dotted name, so
+each distinct column name is built and hashed once no matter how
+many rows repeat it; a `"a.b"` key merges with a nested `a.b`
+through the name map. Each leaf cell is CSV-escaped as it is found
+(one regex test for a comma, quote, LF or CR; arrays with more than
+one item always need quoting, so only their inner quotes are
+checked) and stored as a (column id, cell) pair. Column names then
+sort with the default string order and rows emit by column index:
+dense rows fill a reused parts array joined by commas, sparse rows
+sort their few present cells and write the empty runs as comma
+repeats. Output accumulates in chunks and the file is written once,
+with mode 0644.
